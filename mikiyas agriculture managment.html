@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kelemuwa Agriculture Management System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs/dist/tf.min.js"></script>
+<style>
+body { font-family: Arial,sans-serif; margin:0; background:#f0f0f0; color:#333; transition:0.3s; }
+.dark-mode { background:#121212; color:#f0f0f0; }
+.navbar { display:flex; justify-content:space-between; align-items:center; background:#2d7a2d; color:white; padding:0.5rem 1rem; }
+.navbar .logo { font-weight:bold; font-size:1.2rem; }
+.nav-menu { display:flex; gap:0.5rem; }
+.nav-btn { background:none; border:none; color:white; padding:0.5rem 0.8rem; cursor:pointer; border-radius:5px; }
+.nav-btn.active { background:rgba(255,255,255,0.2); }
+.nav-actions { display:flex; gap:0.5rem; }
+.btn, .btn-primary, .btn-success { padding:0.5rem 1rem; border:none; border-radius:5px; cursor:pointer; }
+.btn-primary { background:#2d7a2d; color:white; }
+.btn-success { background:#4caf50; color:white; }
+.btn-icon { background:none; border:none; font-size:1.2rem; cursor:pointer; }
+.container { padding:1rem; }
+.section { display:none; }
+.section.active { display:block; }
+h2 { margin-bottom:1rem; }
+.card { background:white; border-radius:10px; padding:1rem; box-shadow:0 2px 6px rgba(0,0,0,0.15); margin-bottom:1rem; transition:0.3s; }
+.dark-mode .card { background:#1e1e1e; }
+.stat-card { display:flex; align-items:center; gap:1rem; margin-bottom:0.5rem; }
+.stat-icon { font-size:2rem; border-radius:50%; padding:0.5rem; color:white; }
+.green{background:#4caf50;} .blue{background:#2196f3;} .yellow{background:#ff9800;} .purple{background:#9c27b0;}
+.table-container{overflow-x:auto;}
+table{width:100%; border-collapse:collapse;}
+th, td{padding:0.5rem;text-align:left;border-bottom:1px solid #ddd;}
+.form-input{padding:0.5rem; width:100%; border:1px solid #ccc; border-radius:5px; transition:0.2s; margin-bottom:0.5rem;}
+.form-input:focus{border-color:#2d7a2d; outline:none;}
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;}
+.modal.hidden{display:none;}
+.modal-content{background:white;padding:1rem;border-radius:10px;transition:0.3s; width:400px;}
+.dark-mode .modal-content{background:#1e1e1e;}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;}
+</style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+  <div class="logo">🌱 Kelemuwa Agriculture Management</div>
+  <div class="nav-menu">
+    <button class="nav-btn active" onclick="showSection('dashboard')">📊 Dashboard</button>
+    <button class="nav-btn" onclick="showSection('crops')">🌾 Crops</button>
+    <button class="nav-btn" onclick="showSection('detector')">🧠 Disease Detector</button>
+  </div>
+  <div class="nav-actions">
+    <button class="btn btn-success" onclick="exportReport()">📄 Export Report</button>
+    <button class="btn-icon" onclick="toggleDarkMode()">🌙</button>
+  </div>
+</nav>
+
+<div class="container">
+
+<!-- DASHBOARD -->
+<div id="dashboard-section" class="section active">
+  <h2>Agriculture Dashboard</h2>
+  <div class="stat-card"><div class="stat-icon green">🌾</div><div>Total Crops: <span id="total-crops">0</span></div></div>
+  <div class="stat-card"><div class="stat-icon blue">🧠</div><div>Detections: <span id="total-detections">0</span></div></div>
+  <div class="stat-card"><div class="stat-icon yellow">⚠️</div><div>Diseased: <span id="diseased-count">0</span></div></div>
+  <div class="stat-card"><div class="stat-icon purple">✅</div><div>Healthy: <span id="healthy-count">0</span></div></div>
+</div>
+
+<!-- CROPS -->
+<div id="crops-section" class="section">
+  <h2>Crop Records</h2>
+  <button class="btn btn-primary" onclick="openAddCropModal()">➕ Add Crop</button>
+  <div class="card">
+    <table>
+      <thead><tr><th>Image</th><th>Crop Name</th></tr></thead>
+      <tbody id="crop-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DETECTOR -->
+<div id="detector-section" class="section">
+  <h2>Crop Disease Detector</h2>
+  <div class="card" style="text-align:center;">
+    <select id="detector-crop" class="form-input" onchange="handleCropSelection()">
+      <option value="" disabled selected>Select Crop</option>
+    </select>
+    <div id="detector-input-container">
+      <input type="file" id="imageUpload" accept="image/*" class="form-input" onchange="previewImage(event)">
+      <img id="previewImage" class="hidden" style="margin:auto; max-width:300px;">
+    </div>
+    <div id="loading" class="hidden" style="margin:1rem auto;">🔄 Detecting...</div>
+    <button class="btn btn-primary" style="margin-top:1rem;" onclick="runDetection()">🔍 Detect Disease</button>
+    <div class="mt-4">
+      <h3 id="predictionResult"></h3>
+      <p id="confidenceResult"></p>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- ADD CROP MODAL -->
+<div id="add-crop-modal" class="modal hidden">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>Add Crop</h3>
+      <button class="btn-icon" onclick="closeModal('add-crop-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input id="crop-name" placeholder="Crop name" class="form-input">
+      <input type="file" id="crop-image" accept="image/*" class="form-input">
+      <button class="btn btn-primary" onclick="saveCrop()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let crops = [], detections = [], model, imageElement;
+const CLASS_NAMES=["Leaf Spot Disease","Powdery Mildew","Blight","Rust Disease","Healthy Leaf 🌿"];
+
+// -------------------- UI --------------------
+function showSection(name){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(name+'-section').classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(btn=>btn.classList.remove('active'));
+  document.querySelector(`.nav-btn[onclick="showSection('${name}')"]`).classList.add('active');
+}
+function toggleDarkMode(){document.body.classList.toggle('dark-mode');}
+function openAddCropModal(){document.getElementById('add-crop-modal').classList.remove('hidden');}
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+
+// -------------------- CROPS --------------------
+function saveCrop(){
+  const name=document.getElementById('crop-name').value;
+  const file=document.getElementById('crop-image').files[0];
+  if(!name||!file)return alert("Enter name & image!");
+  const reader=new FileReader();
+  reader.onload=()=>{
+    crops.push({name,img:reader.result});
+    updateCropList();
+    updateDashboard();
+    closeModal('add-crop-modal');
+    document.getElementById('crop-name').value='';
+    document.getElementById('crop-image').value='';
+  };
+  reader.readAsDataURL(file);
+}
+
+function updateCropList(){
+  const tbody=document.getElementById('crop-table');
+  tbody.innerHTML=crops.map(c=>`<tr><td><img src="${c.img}" style="width:50px;"/></td><td>${c.name}</td></tr>`).join('');
+  const select=document.getElementById('detector-crop');
+  select.innerHTML=`<option value="" disabled selected>Select Crop</option>`+crops.map(c=>`<option value="${c.name}">${c.name}</option>`).join('');
+}
+
+function handleCropSelection(){
+  const sel=document.getElementById('detector-crop');
+  const cropName=sel.value;
+  const imgEl=document.getElementById('previewImage');
+  if(!imgEl) return;
+  if(!cropName){
+    imgEl.src=''; imgEl.classList.add('hidden'); imageElement=null;
+  }else{
+    const crop=crops.find(c=>c.name===cropName);
+    imgEl.src=crop.img;
+    imgEl.classList.remove('hidden');
+    imageElement=imgEl;
+  }
+}
+
+function previewImage(event){
+  const img=document.getElementById('previewImage');
+  img.src=URL.createObjectURL(event.target.files[0]);
+  img.classList.remove('hidden');
+  imageElement=img;
+}
+
+// -------------------- MODEL --------------------
+async function loadModel(){
+  document.getElementById('predictionResult').textContent="Loading AI model...";
+  try{
+    await tf.setBackend('cpu'); await tf.ready();
+    model=await tf.loadLayersModel('static/model/model.json'); // path to your model
+    document.getElementById('predictionResult').textContent="Model loaded. Upload an image.";
+  }catch(e){console.error(e);document.getElementById('predictionResult').textContent="Model load failed.";}
+}
+loadModel();
+
+// -------------------- DETECTION --------------------
+async function runDetection(){
+  const cropName = document.getElementById('detector-crop').value || "Custom";
+  if(!model || !imageElement) return alert("Model not ready or image missing");
+
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('predictionResult').textContent = "Detecting...";
+
+  // Correct tensor shape for RGB model
+  let tensor = tf.browser.fromPixels(imageElement)
+      .resizeBilinear([512,512])  // or [224,224] depending on model
+      .expandDims(0)
+      .toFloat()
+      .div(255);
+
+  let prediction;
+  try {
+    prediction = model.predict(tensor);
+  } catch(e){
+    console.error(e);
+    document.getElementById('predictionResult').textContent = "Prediction failed!";
+    tf.dispose(tensor);
+    document.getElementById('loading').classList.add('hidden');
+    return;
+  }
+
+  const scores = Array.isArray(prediction) ? prediction[0].dataSync() : prediction.dataSync();
+  const index = scores.indexOf(Math.max(...scores));
+  const confidence = (scores[index]*100).toFixed(2);
+  const disease = CLASS_NAMES[index];
+  const status = disease==="Healthy Leaf 🌿" ? "Healthy" : "Diseased";
+
+  detections.push({crop:cropName,disease,confidence,status,date:new Date().toLocaleDateString()});
+  updateDashboard();
+
+  document.getElementById('predictionResult').textContent = `Detected: ${disease}`;
+  document.getElementById('confidenceResult').textContent = `Confidence: ${confidence}%`;
+
+  tf.dispose([tensor, prediction]);
+  document.getElementById('loading').classList.add('hidden');
+}
+
+
+// -------------------- DASHBOARD --------------------
+function updateDashboard(){
+  document.getElementById('total-crops').textContent=crops.length;
+  document.getElementById('total-detections').textContent=detections.length;
+  document.getElementById('diseased-count').textContent=detections.filter(d=>d.status==='Diseased').length;
+  document.getElementById('healthy-count').textContent=detections.filter(d=>d.status==='Healthy').length;
+}
+
+// -------------------- EXPORT --------------------
+function exportReport(){
+  let csv="Crop,Disease,Confidence,Status,Date\n";
+  detections.forEach(d=>{
+    csv+=`${d.crop},${d.disease},${d.confidence},${d.status},${d.date}\n`;
+  });
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download='report.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>

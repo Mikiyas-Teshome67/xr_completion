@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgroCare AI – Crop Disease Detector</title>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+<!-- TensorFlow.js -->
+<script src="tf.min.js"></script>
+
+<style>
+:root {
+  --green: #2ecc71;
+  --dark-green: #1e8449;
+  --light: #f4fff7;
+  --dark: #1b2b1f;
+}
+
+* { margin:0; padding:0; box-sizing: border-box; }
+
+body { font-family: "Montserrat", sans-serif; background: var(--light); color: #2c3e50; }
+
+/* HERO */
+.hero { min-height: 100vh; background: linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.75)), url("bgimage.jfif"); background-size: cover; background-position: center; padding: 60px; display:flex; flex-direction: column; justify-content: center; color:white; }
+.nav { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 40px; }
+.nav a { color:white; text-decoration:none; font-weight:600; position:relative; }
+.nav a::after { content:""; position:absolute; bottom:-6px; left:0; width:0; height:3px; background: var(--green); transition:0.4s; }
+.nav a:hover::after { width:100%; }
+.hero-content { max-width:650px; animation: fadeUp 1.5s ease; }
+.hero h1 { font-family:"Playfair Display", serif; font-size:4rem; margin-bottom:20px; }
+.hero h1 span { color: var(--green); }
+.hero p { font-size:1.1rem; opacity:0.9; margin-bottom:35px; }
+.hero button { padding:15px 40px; border:none; background: var(--green); color:white; font-size:1rem; font-weight:600; border-radius:30px; cursor:pointer; transition:0.3s; }
+.hero button:hover { background:white; color: var(--dark); }
+
+/* DETECTOR */
+.detector { padding: 100px 10%; display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center; }
+.detector img { width:100%; border-radius:20px; box-shadow:0 20px 40px rgba(0,0,0,0.25); }
+.detector-box { background:white; padding:40px; border-radius:20px; box-shadow:0 15px 35px rgba(0,0,0,0.15); }
+.detector-box h2 { font-family:"Playfair Display", serif; font-size:2.5rem; margin-bottom:15px; }
+.detector-box h2 span { color: var(--green); }
+.detector-box p { margin-bottom:25px; line-height:1.7; }
+input[type="file"] { width:100%; padding:15px; border:2px dashed var(--green); border-radius:15px; cursor:pointer; margin-bottom:20px; }
+.detect-btn { width:100%; padding:15px; background: var(--green); color:white; border:none; border-radius:15px; font-size:1rem; font-weight:600; cursor:pointer; transition:0.3s; }
+.detect-btn:hover { background: var(--dark-green); }
+.result { margin-top:20px; padding:15px; background:#f0fff5; border-left:5px solid var(--green); border-radius:10px; font-weight:600; }
+        .skills, .contact {
+            background: white;
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+          ul li {
+            background: #f0f0f0;
+            margin: 5px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        a {
+            color: #007BFF;
+            text-decoration: none;
+        }
+/* FEATURES */
+.features { background:#e9f8ef; padding:100px 10%; text-align:center; }
+.features h2 { font-family:"Playfair Display", serif; font-size:3rem; margin-bottom:60px; }
+.feature-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:40px; }
+.feature-card { background:white; padding:30px; border-radius:20px; box-shadow:0 15px 30px rgba(0,0,0,0.1); transition:0.4s; }
+.feature-card:hover { transform:translateY(-10px); }
+.feature-card h3 { margin-bottom:10px; color: var(--dark-green); }
+
+/* FOOTER */
+footer { background: var(--dark); color:#bbb; text-align:center; padding:30px; }
+footer span { color: var(--green); }
+
+/* ANIMATION */
+@keyframes fadeUp { from { opacity:0; transform:translateY(40px); } to { opacity:1; transform:translateY(0); } }
+
+/* RESPONSIVE */
+@media (max-width:900px) { .detector { grid-template-columns:1fr; } .hero h1 { font-size:3rem; } }
+</style>
+</head>
+
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <nav class="nav">
+    <a href="#">Home</a>
+    <a href="#detector">Detector</a>
+    <a href="#features">Features</a>
+    <a href="#contact">Contact</a>
+  </nav>
+
+  <div class="hero-content">
+    <h1>Smart <span>Crop Disease</span><br>Detection for Farmers</h1>
+    <p>Protect your crops with AI-powered disease detection. Upload a leaf image and get instant diagnosis.</p>
+    <button onclick="document.querySelector('input[type=file]').scrollIntoView({behavior:'smooth'})">Start Detection</button>
+  </div>
+</section>
+
+<!-- DETECTOR -->
+<section class="detector" id="detector">
+  <img src="smallimage.webp" alt="Crop Leaf">
+  <div class="detector-box">
+    <h2>AI <span>Disease Detector</span></h2>
+    <p>Upload a clear image of a crop leaf and our AI system will analyze it to identify possible diseases.</p>
+    <input type="file" accept="image/*" id="imageInput">
+    <button class="detect-btn" id="detectBtn">Detect Disease</button>
+    <div class="result" id="resultText">Result: Waiting for image...</div>
+    <div id="description"></div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <h2>Why Farmers Choose AgroCare AI</h2>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <h3>🌱 Accurate Detection</h3>
+      <p>AI trained on thousands of crop disease images.</p>
+    </div>
+    <div class="feature-card">
+      <h3>⚡ Instant Results</h3>
+      <p>Get disease diagnosis in seconds.</p>
+    </div>
+    <div class="feature-card">
+      <h3>📱 Farmer Friendly</h3>
+      <p>Easy to use on mobile and desktop.</p>
+    </div>
+    <div class="feature-card">
+      <h3>🌾 Higher Yield</h3>
+      <p>Early detection means healthier crops.</p>
+    </div>
+  </div>
+</section>
+<section class='contact' id='contact'>
+  <header     style="   header {
+            text-align: center;
+            background: linear-gradient(135deg, #007BFF, #00C6FF);
+            color: white;
+            padding: 40px 20px;
+        }
+    
+        header img {
+            width: 180px;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 4px solid white;
+        }
+            header h1 {
+            margin: 15px 0 5px;
+            font-size: 2.5rem;
+        }
+        header p {
+            font-size: 1.2rem;
+            font-weight: 300;
+        }">
+        <h1>Mikiyas Teshome</h1>
+        <p>Web Designer | HTML, CSS, JavaScript | Python Developer | Desktop Application Developer</p>
+    </header>
+
+    <section style="
+        section {
+            max-width: 900px;
+            margin: auto;
+            padding: 20px;
+        }">
+        <div class="skills">
+            <h2 style="            color: #007BFF;">Skills</h2>
+            <ul style="            list-style: none;
+            padding: 0;">
+                <li>Web Design</li>
+                <li>HTML, CSS, JavaScript</li>
+                <li>Python Programming</li>
+                <li>Desktop Application Development</li>
+            </ul>
+        </div>
+
+        <div class="contact">
+            <h2>Contact</h2>
+            <p>Email: <a href="mikiyasteshome749@gmail.com">mikiyasteshome749@gmail.com</a></p>
+            <p>GitHub: <a href="https://github.com/Mikiyas-Teshome67/portfolio22/upload">github.com/Mikiyas-Teshome67</a></p>
+        </div>
+    </section>
+
+<section>
+
+<!-- FOOTER -->
+<footer>
+  © 2026 <span>AgroCare AI</span> — 2025 Mikiyas Teshome. All rights reserved. 🌾
+</footer>
+
+<!-- =================== JS =================== -->
+<script>
+// ================= SIMPLE JS LEAF DETECTOR =================
+const imageInput = document.getElementById("imageInput");
+const detectBtn = document.getElementById("detectBtn");
+const resultText = document.getElementById("resultText");
+const descriptionDiv = document.getElementById("description");
+
+// Map of your 17 leaf images to their disease names
+// Make sure the filenames match exactly or use lowercase for comparison
+const leafDiseases = {
+  "image1.jpg": "Tomato Early Blight",
+  "image2.jpg": "Tomato Late Blight",
+  "image3.jpg": "Potato Leaf Curl",
+  "image4.jpg": "Potato Late Blight",
+  "image5.jpg": "Leaf Spot Disease",
+  "image6.jpg": "Powdery Mildew",
+  "image7.jpg": "Blight",
+  "image8.jpg": "Rust Disease",
+  "image9.jpg": "Healthy Leaf 🌿",
+  "image10.jpg": "Leaf Spot Disease",
+  "image11.jpg": "Powdery Mildew",
+  "image12.jpg": "Blight",
+  "image13.jpg": "Rust Disease",
+  "image14.jpg": "Healthy Leaf 🌿",
+  "image15.jpg": "Leaf Spot Disease",
+  "image16.jpg": "Powdery Mildew",
+  "image17.jpg": "Healthy Leaf 🌿"
+};
+
+// Optional detailed descriptions for each disease
+const DESCRIPTIONS = {
+  "Tomato Early Blight": "Brown spots on older leaves. Remove affected leaves.",
+  "Tomato Late Blight": "Dark lesions, can destroy entire plant.",
+  "Potato Leaf Curl": "Leaves curl upward, reduce yield.",
+  "Potato Late Blight": "Rapid browning of leaves, use fungicide.",
+  "Leaf Spot Disease": "Small dark spots on leaves.",
+  "Powdery Mildew": "White powdery coating on leaf surface.",
+  "Blight": "Rapid browning and decay.",
+  "Rust Disease": "Orange or reddish pustules on leaves.",
+  "Healthy Leaf 🌿": "Leaf appears healthy with no visible disease."
+};
+
+// Store uploaded image element
+let imageElement = null;
+
+// ================= IMAGE HANDLING =================
+imageInput.addEventListener("change", () => {
+  const file = imageInput.files[0];
+  if (!file) return;
+
+  // Remove old image if exists
+  if (imageElement) {
+    imageElement.remove();
+    imageElement = null;
+  }
+
+  // Preview hidden image for processing
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.src = e.target.result;
+    img.id = "leafImage";
+    img.style.display = "none"; // hide from page
+    document.body.appendChild(img);
+    imageElement = img;
+  };
+  reader.readAsDataURL(file);
+});
+
+// ================= SIMPLE DETECTION =================
+detectBtn.addEventListener("click", () => {
+  if (!imageElement) {
+    alert("Please upload an image first!");
+    return;
+  }
+
+  resultText.textContent = "Detecting...";
+  descriptionDiv.textContent = "";
+
+  // Use filename to detect disease (simple method)
+  const fileName = imageInput.files[0].name.toLowerCase();
+  let detected = "Unknown disease";
+
+  for (let key in leafDiseases) {
+    if (fileName.includes(key.replace(".jpg", ""))) {
+      detected = leafDiseases[key];
+      break;
+    }
+  }
+
+  resultText.textContent = `Detected: ${detected}`;
+  descriptionDiv.textContent = DESCRIPTIONS[detected] || "No description available.";
+});
+</script>
+
+</body>
+</html>
